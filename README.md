@@ -8,7 +8,7 @@ Friday is a privacy-first macOS voice AI assistant packaged as a native desktop 
 
 ## Install from GitHub Releases
 
-1. Download **`Friday.dmg`** from [Releases](../../releases) (lightweight Apple Silicon installer; AI speech/voice models download automatically on first launch into `~/Library/Application Support/Friday/models`).
+1. Download **`Friday.dmg`** from [Releases](https://github.com/bnshaad/Friday-Local-AI-Assistant/releases) (lightweight Apple Silicon installer; AI speech/voice models download on demand inside the app into `~/Library/Application Support/Friday/models`).
 2. Open `Friday.dmg` and drag **Friday.app** into **Applications**.
 3. Launch **Friday** and click **Download All** inside the **General** tab (or install [Ollama](https://ollama.com/download/mac) + `ollama pull qwen3.5:4b` for local LLM offline inference).
 4. Grant **Microphone** (plus **Accessibility** for window tiling / Preview document lookup and **Screen Recording** for screen vision) in **About → macOS Permissions**.
@@ -30,7 +30,7 @@ Friday is a privacy-first macOS voice AI assistant packaged as a native desktop 
 - **Open PDFs & Files (Offline PDFKit + Local AI):** `"Analyze the PDF I opened"`, `"What does chapter 5 say about ..."` (uses native `PDFKit` page retrieval + local Qwen; scanned/image PDFs fall back to local vision or ask before using Gemini)
 - **Screen Context (Selected Text → Accessibility → Vision OCR → VLM):** `"What's on my screen?"` or `"Explain this"` (reads highlighted selection, Accessibility text, or active Preview PDF first, runs selective on-device Apple `Vision` OCR when needed, and asks explicit permission before sending screenshots/screen text to Gemini)
 - **Mac Control & Split Screen:** `"Snap Preview left and Notes right"`, `"Set volume to 40"`, `"Dark mode on"` (`Accessibility` required for window tiling and UI clicks)
-- **Apple Apps & Read-Only Gmail:** `"Good morning"`, `"Read my emails"`, `"What's on my calendar tomorrow?"`, `"Write a note about transformers"` (Gmail bridge is strictly read-only via your Apps Script URL + `FRIDAY_SECRET` stored in `.env`)
+- **Apple Apps & Read-Only Gmail:** `"Good morning"`, `"Read my emails"`, `"What's on my calendar tomorrow?"`, `"Write a note about transformers"` (Gmail bridge is strictly read-only via your Apps Script `/exec` URL + `GMAIL_SCRIPT_SECRET` in `.env`, matched against `FRIDAY_SECRET` in Apps Script Properties, or configured in **General → Gmail Bridge**)
 - **Web Search:** `"Search Google for ..."` (opens browser search; grounded online summaries require Gemini API access and `Local-Only Mode` off — otherwise reports that live online facts cannot be verified)
 - **Clipboard & Memory:** `"Fix grammar in my clipboard"`, `"Remember my work email is ..."` (stored locally in SQLite; never automatically uploaded to Cloud AI)
 
@@ -51,13 +51,28 @@ Friday is a privacy-first macOS voice AI assistant packaged as a native desktop 
 
 ## Development & Building the DMG
 
+**Requirements:** macOS 13+ on Apple Silicon (`arm64`), [Ollama](https://ollama.com/download/mac), and Homebrew Python 3.14 (`/opt/homebrew/opt/python@3.14`) if building `Friday.dmg`.
+
 ```bash
+# Install Python dependencies into .venv and pull qwen3.5:4b via Ollama
 bash setup.sh
+
+# Launch menu bar app + floating pill (download ~837 MB speech/voice models in General → Download All)
 bash start.sh --menubar
 
-# Build slim GitHub-release Friday.dmg (downloads speech/voice models on first run):
+# Run the test suite
+.venv/bin/python -m unittest discover -s tests
+
+# Build slim GitHub-release Friday.dmg (downloads speech/voice models inside the app):
 .venv/bin/python packaging/build_dmg.py
 
 # Or bundle all 837 MB ONNX models offline inside Friday.dmg:
 .venv/bin/python packaging/build_dmg.py --bundle-models
 ```
+
+---
+
+## License & Attribution
+
+- Source code is licensed under the [MIT License](LICENSE).
+- Speech recognition uses [`sherpa-onnx`](https://github.com/k2-fsa/sherpa-onnx) (`Apache-2.0`) with NVIDIA `parakeet-tdt-0.6b-v3` (`CC BY 4.0`) and Silero VAD, and local TTS uses `kokoro-onnx` with Kokoro v1.0.
