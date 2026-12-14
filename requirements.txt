@@ -1,0 +1,10 @@
+aiohttp>=3.9
+pyyaml>=6.0
+pyobjc-framework-ApplicationServices>=10.0
+pyobjc-framework-Cocoa>=10.0
+rumps>=0.4.0
+sounddevice>=0.5.0
+sherpa-onnx>=2.0.0
+numpy>=1.26.0
+kokoro-onnx>=0.4.0
+soundfile>=0.12.0

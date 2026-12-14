@@ -1,0 +1,162 @@
+# ═══════════════════════════════════════════════════════════════════
+# Friday — Mac Voice AI Assistant
+# Configuration
+# ═══════════════════════════════════════════════════════════════════
+
+# ── Global Invocation Shortcuts ──────────────────────────────────
+shortcuts:
+  invoke: "Option + Space"
+  behavior: "toggle"              # toggle | hold | window
+  cancel: "Escape"
+  reset_listening: "Option + R"   # discard buffered/unwanted audio & reset VAD
+  toggle_hud: "Command + Shift + F"
+  paste_last: "Control + Command + V"
+
+# ── Speech-to-Text (STT) ─────────────────────────────────────────
+stt:
+  # hush_hook  = configures Hush paste_method=external_script (push-to-talk Fn key, never fires on pauses)
+  # direct_mic = sounddevice + sherpa-onnx + Silero VAD + Parakeet ONNX (auto-runs on speech pauses!)
+  # clipboard  = legacy clipboard polling (not recommended)
+  engine: direct_mic
+  webhook_port: 9876
+  manage_hush: true                # auto-switch Hush on start & restore on exit
+
+  hush:
+    poll_interval_ms: 150
+    min_length: 2
+
+  direct_mic:
+    silero_vad_model: "./models/silero_vad.onnx"
+    tokens: "./models/parakeet/tokens.txt"
+    encoder: "./models/parakeet/encoder.int8.onnx"
+    decoder: "./models/parakeet/decoder.int8.onnx"
+    joiner: "./models/parakeet/joiner.int8.onnx"
+    num_threads: 4
+    vad_threshold: 0.42
+    min_silence_duration: 0.45
+    min_speech_duration: 0.15
+    max_speech_duration: 15.0
+    pre_roll_ms: 350
+    post_roll_ms: 200
+
+# ── Privacy & AI Routing Policy ───────────────────────────────────
+privacy:
+  local_only: false               # true = block all cloud AI (Gemini) calls centrally
+  require_cloud_consent: true     # ask permission before sending sensitive context to cloud
+
+# ── AI Engines (Routing) ─────────────────────────────────────────
+ai:
+  default_engine: qwen_local
+  router_engine: qwen_local
+
+  engines:
+    qwen_local:
+      type: ollama
+      model: "qwen3.5:4b"             # Fast ~29-33 tok/s (<1s) on 16GB M1 Pro; set qwen3.5:latest for 9B (~17 tok/s)
+      base_url: "http://localhost:11434"
+      temperature: 0.3
+      max_tokens: 256
+      num_ctx: 2048
+      keep_alive: -1
+      timeout_seconds: 30
+      system_prompt: |
+        You are Friday, a concise Mac voice automation assistant.
+        Respond in short, spoken-friendly sentences with no markdown.
+      use_for:
+        - quick_answer
+        - system_command
+        - file_operation
+        - app_control
+        - control_music
+        - computer_use
+        - multi_step_workflow
+        - email_calendar
+        - complex_reasoning
+        - code_generation
+        - creative_writing
+
+    gemini:
+      type: gemini
+      model: "gemini-3.8-flash"
+      api_key: "${GEMINI_API_KEY}"
+      temperature: 0.6
+      max_tokens: 1024
+      timeout_seconds: 8
+      system_prompt: |
+        You are Friday powered by Gemini. Give clear, concise answers
+        suitable for spoken text-to-speech with no markdown.
+      use_for:
+        - web_search
+        - research
+
+    openclaw:
+      type: openclaw
+      gateway_url: "http://localhost:3100"
+      use_for:
+        - app_automation
+
+# ── Text-to-Speech (TTS) ─────────────────────────────────────────
+tts:
+  engine: kokoro                   # kokoro (neural) | macos_say | disabled
+  voice: "Samantha"
+  rate: 195
+  silent_on_action: false          # speak confirmations & answers
+  earcons: true                    # subtle macOS chimes for instant actions / alerts
+  quiet_confirmations: true        # play chime instead of speaking trivial open/volume/snap logs
+  kokoro:
+    model_path: "./models/kokoro-v1.0.fp16.onnx"
+    voices_path: "./models/voices-v1.0.bin"
+    voice: "af_bella"
+    speed: 1.05
+
+# ── Integrations (Secrets stored locally in gitignored .env only) ─
+integrations: {}
+
+# ── Assistant Safety Confirmations ───────────────────────────────
+safety:
+  allow_shell: false              # arbitrary shell commands restricted by default; use predefined actions
+  confirm_actions:
+    - close_app
+    - close_window
+    - sleep_display
+    - lock_screen
+    - empty_trash
+    - eject_drives
+
+# ── Persistent Memory (SQLite) ───────────────────────────────────
+memory:
+  db_path: "./logs/friday_memory.db"
+  max_turns: 4
+
+# ── Custom Voice Macros (One Phrase -> Multi-Action) ─────────────
+macros:
+  "work mode":
+    - action: open_app
+      params: { app_name: "Visual Studio Code" }
+    - action: open_app
+      params: { app_name: "Terminal" }
+    - action: set_volume
+      params: { level: 30 }
+    - action: toggle_dark_mode
+      params: { mode: "dark" }
+  "focus mode":
+    - action: control_music
+      params: { command: "pause" }
+    - action: set_volume
+      params: { level: "mute" }
+    - action: notification
+      params: { title: "Friday", message: "Focus mode enabled" }
+  "chill mode":
+    - action: open_app
+      params: { app_name: "Music" }
+    - action: control_music
+      params: { command: "play" }
+    - action: set_volume
+      params: { level: 50 }
+
+# ── Logging ───────────────────────────────────────────────────────
+logging:
+  level: INFO
+  file: "./logs/friday.log"
+  max_size_mb: 10
+  history_file: "./logs/command_history.jsonl"
